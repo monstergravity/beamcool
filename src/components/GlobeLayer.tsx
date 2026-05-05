@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Globe, { GlobeMethods } from 'react-globe.gl';
+import * as THREE from 'three';
 import { Moment } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -10,15 +11,21 @@ interface GlobeLayerProps {
   isRotating: boolean;
 }
 
-export const GlobeLayer: React.FC<GlobeLayerProps> = ({ moments, onMomentClick, centerPos, isRotating }) => {
+export const GlobeLayer: React.FC<GlobeLayerProps> = React.memo(({ moments, onMomentClick, centerPos, isRotating }) => {
   const globeEl = useRef<GlobeMethods | undefined>(undefined);
   const [dimensions, setDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
   const [arcs, setArcs] = useState<any[]>([]);
 
+  // Memoize points to avoid recalculating complex DOM shapes every render
+  const points = React.useMemo(() => moments.map(m => ({
+    ...m,
+    size: 0.1 + (m.giftCount * 0.05),
+    color: m.giftCount > 10 ? '#ffd700' : '#4dabf7'
+  })), [moments]);
+
   const handleMomentClick = (moment: Moment) => {
     onMomentClick(moment);
     
-    // Create shooting star effect from a random point to the moment
     const startLat = (Math.random() - 0.5) * 180;
     const startLng = (Math.random() - 0.5) * 360;
     const id = Math.random().toString(36).substr(2, 9);
@@ -36,17 +43,13 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = ({ moments, onMomentClick, 
     };
     
     setArcs(prev => [...prev, newArc]);
-
-    // Remove the meteor after animation completes
     setTimeout(() => {
       setArcs(prev => prev.filter(arc => arc.id !== id));
     }, 1500);
   };
 
   useEffect(() => {
-    const handleResize = () => {
-      setDimensions({ width: window.innerWidth, height: window.innerHeight });
-    };
+    const handleResize = () => setDimensions({ width: window.innerWidth, height: window.innerHeight });
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
@@ -54,7 +57,6 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = ({ moments, onMomentClick, 
   useEffect(() => {
     if (globeEl.current) {
       const globe = globeEl.current;
-      // Configuration for slow, cinematic rotation
       const scene = globe.scene();
       
       // Configure solar lighting
@@ -73,12 +75,12 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = ({ moments, onMomentClick, 
       const oldSun = scene.getObjectByName('sunlight');
       if (oldSun) scene.remove(oldSun);
       scene.add(sunLight);
+
       globe.controls().autoRotate = isRotating;
-      globe.controls().autoRotateSpeed = 0.0007;
+      // real-time speed calculation: (2.0 speed * 30s) / 86400s = 0.00069
+      globe.controls().autoRotateSpeed = 0.0007; 
       globe.controls().enableDamping = true;
-      globe.controls().dampingFactor = 0.05;
-      
-      // Initial viewpoint height
+      globe.controls().dampingFactor = 0.01;
       globe.pointOfView({ altitude: 2 });
     }
   }, [isRotating]);
@@ -86,31 +88,17 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = ({ moments, onMomentClick, 
   useEffect(() => {
     if (globeEl.current && centerPos) {
       globeEl.current.pointOfView({ ...centerPos, altitude: 1.8 }, 2000);
-      // Optional: Pause rotation briefly when jumping to a location
-      const controls = globeEl.current.controls();
-      const prevSpeed = controls.autoRotateSpeed;
-      controls.autoRotateSpeed = 0;
-      setTimeout(() => {
-        controls.autoRotateSpeed = prevSpeed;
-      }, 5000);
     }
   }, [centerPos]);
 
-  // Transform moments into points for the globe
-  const points = moments.map(m => ({
-    ...m,
-    size: 0.1 + (m.giftCount * 0.05),
-    color: m.giftCount > 10 ? '#ffd700' : '#4dabf7'
-  }));
-
-  // Create rings for moments with many gifts
-  const rings = moments.filter(m => m.giftCount > 0).map(m => ({
+  // Memoize rings
+  const rings = React.useMemo(() => moments.filter(m => m.giftCount > 0).map(m => ({
     lat: m.lat,
     lng: m.lng,
     maxR: Math.min(m.giftCount * 2, 20),
     propagationSpeed: 1,
     repeatPeriod: 1000
-  }));
+  })), [moments]);
 
   return (
     <div className="fixed inset-0 bg-[#05070A]">
@@ -118,9 +106,9 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = ({ moments, onMomentClick, 
         ref={globeEl}
         width={dimensions.width}
         height={dimensions.height}
-        globeImageUrl="//unpkg.com/three-globe/example/img/earth-night.jpg"
-        bumpImageUrl="//unpkg.com/three-globe/example/img/earth-topology.png"
-        backgroundImageUrl="//unpkg.com/three-globe/example/img/night-sky.png"
+        globeImageUrl="https://unpkg.com/three-globe/example/img/earth-night.jpg"
+        bumpImageUrl="https://unpkg.com/three-globe/example/img/earth-topology.png"
+        backgroundImageUrl="https://unpkg.com/three-globe/example/img/night-sky.png"
         
         atmosphereColor="#fff8e1"
         atmosphereAltitude={0.2}
@@ -172,4 +160,4 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = ({ moments, onMomentClick, 
       />
     </div>
   );
-};
+});
