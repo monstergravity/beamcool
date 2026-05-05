@@ -55,6 +55,24 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = ({ moments, onMomentClick, 
     if (globeEl.current) {
       const globe = globeEl.current;
       // Configuration for slow, cinematic rotation
+      const scene = globe.scene();
+      
+      // Configure solar lighting
+      // Find existing lights to adjust contrast
+      scene.children.forEach(child => {
+        if (child instanceof THREE.AmbientLight) {
+          child.intensity = 0.3; // Low ambient for deep space feel
+        }
+      });
+
+      // Add "Sun" light
+      const sunLight = new THREE.DirectionalLight(0xffffff, 3);
+      sunLight.position.set(2, 1, 2);
+      sunLight.name = 'sunlight';
+      
+      const oldSun = scene.getObjectByName('sunlight');
+      if (oldSun) scene.remove(oldSun);
+      scene.add(sunLight);
       globe.controls().autoRotate = isRotating;
       globe.controls().autoRotateSpeed = 0.0007;
       globe.controls().enableDamping = true;
@@ -104,7 +122,7 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = ({ moments, onMomentClick, 
         bumpImageUrl="//unpkg.com/three-globe/example/img/earth-topology.png"
         backgroundImageUrl="//unpkg.com/three-globe/example/img/night-sky.png"
         
-        atmosphereColor="#22d3ee"
+        atmosphereColor="#fff8e1"
         atmosphereAltitude={0.2}
 
         arcsData={arcs}
