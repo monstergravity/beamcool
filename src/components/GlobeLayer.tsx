@@ -56,7 +56,7 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = ({ moments, onMomentClick, 
       const globe = globeEl.current;
       // Configuration for slow, cinematic rotation
       globe.controls().autoRotate = isRotating;
-      globe.controls().autoRotateSpeed = 0.6;
+      globe.controls().autoRotateSpeed = 0.0007;
       globe.controls().enableDamping = true;
       globe.controls().dampingFactor = 0.05;
       
